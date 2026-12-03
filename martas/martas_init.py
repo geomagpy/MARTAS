@@ -610,6 +610,41 @@ def main(argv):
             for line in runscript:
                 fout.write(line+"\n")
 
+        print(" Creating the MARTAS systemd user unit")
+        systemd_user_dir = os.path.join(homedir, ".config", "systemd", "user")
+        os.makedirs(systemd_user_dir, exist_ok=True)
+
+        # Pfad zum bin-Verzeichnis des aktuellen Python-Interpreters (deckt venv/conda ab)
+        python_bin_dir = os.path.dirname(sys.executable)
+        cfg_file = os.path.join(confpath, "martas.cfg")
+        work_dir = os.path.join(homedir, dir)
+
+        service_lines = [
+            "[Unit]",
+            "Description=MARTAS Data Acquisition Service",
+            "After=network-online.target",
+            "Wants=network-online.target",
+            "",
+            "[Service]",
+            "Type=simple",
+            f"WorkingDirectory={work_dir}",
+            # Setzt den PATH der virtuellen Umgebung, damit 'acquisition' direkt gefunden wird
+            f'Environment="PATH={python_bin_dir}:/usr/local/bin:/usr/bin:/bin"',
+            f"ExecStart={os.path.join(python_bin_dir, 'acquisition')} -m {cfg_file}",
+            "Restart=always",
+            "RestartSec=10",
+            "",
+            "[Install]",
+            "WantedBy=default.target",
+        ]
+
+        service_path = os.path.join(systemd_user_dir, "martas.service")
+        with open(service_path, "wt") as fout:
+            for line in service_lines:
+                fout.write(line + "\n")
+
+        print(f" Systemd user unit written to {service_path}")
+
         print(" ------------------------------------------- ")
         print(" Creating the MARTAS viewer")
         viewscript = []
@@ -829,6 +864,41 @@ def main(argv):
         with open(os.path.join(homedir, dir, "{}.sh".format(marcosjob)), "wt") as fout:
             for line in runscript:
                 fout.write(line+"\n")
+
+        print(" Creating the MARCOS systemd user unit")
+        systemd_user_dir = os.path.join(homedir, ".config", "systemd", "user")
+        os.makedirs(systemd_user_dir, exist_ok=True)
+
+        python_bin_dir = os.path.dirname(sys.executable)
+        cfg_file = os.path.join(confpath, "{}.cfg".format(marcosjob))
+        work_dir = os.path.join(homedir, dir)
+        service_name = "marcos_{}.service".format(marcosjob)
+
+        service_lines = [
+            "[Unit]",
+            f"Description=MARCOS Collector Service ({marcosjob})",
+            "After=network-online.target",
+            "#After=network-online.target mariadb.service",
+            "Wants=network-online.target",
+            "",
+            "[Service]",
+            "Type=simple",
+            f"WorkingDirectory={work_dir}",
+            f'Environment="PATH={python_bin_dir}:/usr/local/bin:/usr/bin:/bin"',
+            f"ExecStart={os.path.join(python_bin_dir, 'collector')} -m {cfg_file}",
+            "Restart=always",
+            "RestartSec=10",
+            "",
+            "[Install]",
+            "WantedBy=default.target",
+        ]
+
+        service_path = os.path.join(systemd_user_dir, service_name)
+        with open(service_path, "wt") as fout:
+            for line in service_lines:
+                fout.write(line + "\n")
+
+        print(f" Systemd user unit written to {service_path}")
 
         print(" ------------------------------------------- ")
         print(" Creating the MARCOS viewer")

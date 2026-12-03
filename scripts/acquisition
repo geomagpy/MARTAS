@@ -232,10 +232,27 @@ def SendInit(confdict,sensordict):
     """
     pass
 
+"""
 def do_every (interval, worker_func, iterations = 0):
     if iterations != 1:
         threading.Timer(interval,do_every, [interval, worker_func, 0 if iterations == 0 else iterations-1]).start ()
     worker_func()
+"""
+
+def do_every(interval, worker_func, iterations=0):
+    try:
+        worker_func()
+    except Exception as e:
+        log.msg(f"Error in worker_func {worker_func}: {e}")
+    if iterations != 1:
+        t = threading.Timer(
+            interval,
+            do_every,
+            [interval, worker_func, 0 if iterations == 0 else iterations - 1]
+        )
+        t.daemon = True
+        t.start()
+
 
 def active_thread(confdict,sensordict, mqttclient, activeconnections):
     """
@@ -364,6 +381,21 @@ def auto_thread(confdict,sensordict, mqttclient, establishedconnections):
 # MQTT connect:
 # -------------------------------------------------------------------
 
+# 1. Callbacks (kompatibel mit Paho v1 und v2)
+def on_connect(client, userdata, flags, rc, properties=None):
+    log.msg("Connected to MQTT broker with result code " + str(rc))
+    global msgcount
+    if rc == 0 and msgcount < 4:
+        log.msg("Moving on...")
+    elif rc == 5 and msgcount < 4:
+        log.msg("Authentication required")
+    msgcount += 1
+
+def on_disconnect(client, userdata, *args):
+    rc = args[1] if len(args) > 1 else (args[0] if args else "unknown")
+    log.msg(f"Disconnected from MQTT broker (rc={rc}). Automatic reconnect active...")
+
+"""
 def on_connect(client, userdata, flags, rc, properties):
     log.msg("Connected with result code " + str(rc))
     global msgcount
@@ -373,13 +405,16 @@ def on_connect(client, userdata, flags, rc, properties):
         log.msg("Authentication required")
     msgcount += 1
     # add a counter here with max logs
+"""
 
 def on_message(client, userdata, message):
    # Decode the payload to get rid of the 'b' prefix and single quotes:
    log.msg('It is ' + str(message.payload.decode("utf-8")))
 
+"""
 def on_disconnect(client, userdata, message):
    log.msg("Disconnected from the broker.")
+"""
 
 #####################################################################
 # MAIN PROGRAM
@@ -563,13 +598,27 @@ def main(argv):
     log.msg("----------------")
 
     ## connect to MQTT client
-    ##  ----------------------------
+    ## ----------------------------
+    client.on_connect = on_connect
+    client.on_disconnect = on_disconnect
+    client.reconnect_delay_set(min_delay=1, max_delay=60)
+    client.max_queued_messages_set(10000)
+
+    try:
+        client.connect_async(broker, mqttport, mqttdelay)
+        client.loop_start()
+        log.msg("MQTT background loop started (async connect to {}:{})".format(broker, mqttport))
+    except Exception as e:
+        log.msg("Critical error starting MQTT loop: {}".format(e))
+
+    """
     client.on_connect = on_connect
     try:
         client.connect(broker, mqttport, mqttdelay)
         client.loop_start()
     except:
         log.msg("Critical error - no network connection available during startup or mosquitto server not running - check whether data is recorded")
+    """
 
     establishedconnections = {}
     ## Connect to serial port (sensor dependency) -> returns publish

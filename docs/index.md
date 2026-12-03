@@ -410,6 +410,24 @@ started automatically after some time.
         (martas)$ cd ~/.martas
         (martas)$ bash -i runmartas.sh start
 
+Starting with version MARTAS 2.0.3 it is recommended to use the systemd option for running pMARTAS. This setup requires root privileges to make it running after reboots without user login. With the following option you will automatically start MARTAS as systemprocess with all benefits. The systemd script is automatically created and stored in ~./config/systemd/user. To activate it use the following commands:
+
+        (martas)$ systemctl --user daemon-reload
+
+Activate martas permanently and start it: 
+
+        (martas)$ systemctl --user enable --now martas.service
+
+Test it:
+
+        (martas)$ systemctl --user status martas.service
+
+You can use start|stop|status here. If the test is successful then remove or uncomment the runmartas schedule from crontab. 
+To make it running at boot time without user login you will need root privileges once:
+
+        (martas)$ sudo loginctl enable-linger $USER
+
+
 **Step 4**: view pMARTAS acquisition (details in [section 4.6](#46-the-martas-viewer)) 
 
         (martas)$ cd ~/.martas
@@ -681,7 +699,23 @@ and then add a sensor line like the following
 Please note: the steps described within this section have already been preconfigured during martas_init. You can 
 manually change and re-configure anytime.
 
-#### 4.5.1 Manual start
+We strongly recommend that beginning with martas version 2.0.3 you start martas as a systemd process. To make this startting process running even without user login you will need to one-time root access to add the user to linger. 
+
+#### 4.5.1 Systemd
+
+Please follow the install instructions given in section 4.1. (step 3).
+
+         systemctl --user status martas.service
+
+Verification: you will get an output containing  Active: active (running) in green. Live-Logs can be obtained using journalctl --user -u martas.service -f
+
+For acquisition systems the autostart option after reboots is essential. Linux will stop any user-services logoutand will restart them only after re-login. To run martas directly after a reboot without user login i.e. after a power failure an administrator will have to activate lingering for your user:
+
+         sudo loginctl enable-linger $USER
+
+#### 4.5.2 Completely non-root, non-systemd technique
+
+##### Manual start
 
         (martas)$ cd ~/.martas
         (martas)$ bash -i runmartas.sh start
@@ -693,7 +727,7 @@ The following options are now available:
         (martas)$ bash -i runmartas.sh stop
         (martas)$ bash -i runmartas.sh restart
 
-#### 4.5.2 Automatic schedule
+##### Automatic schedule
 
 The MARTAS start command is included into the users crontab during the initialization process of martas_init. Therefore
 the acquisition job will be started automatically depending on the schedule of the crontab (default is around midnight,
@@ -889,10 +923,29 @@ The initialization routine will setup a number of scheduled jobs for backup, mon
 archiving. It will prepare jobs for filtering and threshold testing.
 
 **Step 4**: Run the collection job (details in [section 5.3](#53-running-a-collection-job)) 
- 
+
+Starting with MARTAS 2.0.3 it is recommended to run pMARCOS as a users systemd process. The traditional technique, however, is still possible and can be used completely without administrator privileges. 
+
+        (martas)$ systemctl --user daemon-reload
+        (martas)$ systemctl --user enable --now collect-<marcosjob>.service
+
+At an initial run you will need to obtain meta information and create appropriate tables:
+
+        (martas)$ systemctl --user stop marcos_<marcosjob>.service
+        (martas)$ collector -m /pfad/zu/<marcosjob>.cfg -v
+
+Stop this i.e. by ctrl^c after some time (1-2 minutes). Then
+
+        (martas)$ systemctl --user start marcos_<marcosjob>.service
+
+Please make sure that lingering is enabled for the user, to get the job running automatically after reboots.
+
+        (martas)$ sudo loginctl enable-linger $USER
+
+The old technique makes use of bash scripts and crontab:
+
         $ bash collect-MYJOB1.sh update #(important for first time usage with database - see below)
 
-The collection job will also start automatically around midnight.
 
 **Step 5**: For adding further collection jobs repeat steps 2 and 4
 

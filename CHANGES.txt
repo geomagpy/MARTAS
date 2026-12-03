@@ -14,6 +14,7 @@ v2.0.3 additions:
 
 v2.0.3 general:
     - sections 5 and 8 of the docs have been rewritten
+    - acquisition and collector jobs can (and should) be run as systemd processes
 
 
 ####v<2.0.2>, <2026-11-17> --
