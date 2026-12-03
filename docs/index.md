@@ -1187,8 +1187,8 @@ To operate the API persistently on database collector machines without manual st
         [Service]
         Type=simple
         User=martas
-        WorkingDirectory=/home/martas/MARTAS/app
-        ExecStart=/home/martas/venv/bin/uvicorn api:app --host 0.0.0.0 --port 8000
+        WorkingDirectory=/home/USER/.martas/web
+        ExecStart=/home/USER/env/martas/bin/uvicorn api:app --host 0.0.0.0 --port 8000
         Restart=on-failure
         RestartSec=5
 
