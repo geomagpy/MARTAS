@@ -872,7 +872,7 @@ def main(argv):
         python_bin_dir = os.path.dirname(sys.executable)
         cfg_file = os.path.join(confpath, "{}.cfg".format(marcosjob))
         work_dir = os.path.join(homedir, dir)
-        service_name = "marcos_{}.service".format(marcosjob)
+        service_name = "{}.service".format(marcosjob)
 
         service_lines = [
             "[Unit]",

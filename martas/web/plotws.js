@@ -2,7 +2,10 @@
 
 (function () {
     const serveraddr = location.host ? location.host.split(':')[0] : 'localhost';
-    const wsUrl = `ws://${serveraddr}:5000/`;
+    const urlParams = new URLSearchParams(window.location.search);
+    const wsPort = urlParams.get('port') || 5000;
+    const wsUrl = `ws://${serveraddr}:${wsPort}/`;
+    //const wsUrl = `ws://${serveraddr}:5000/`;
     const sensorblacklist = ['', 'none'];
 
     let wsconnection = null;

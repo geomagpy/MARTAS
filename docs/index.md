@@ -936,7 +936,7 @@ At an initial run you will need to obtain meta information and create appropriat
 
 Stop this i.e. by ctrl^c after some time (1-2 minutes). Then
 
-        (martas)$ systemctl --user start marcos_<marcosjob>.service
+        (martas)$ systemctl --user start collect-<marcosjob>.service
 
 Please make sure that lingering is enabled for the user, to get the job running automatically after reboots.
 
@@ -999,6 +999,15 @@ see [section 6.21](#621-threshold)
 
 ### 5.3 Running a collection job
 
+Please note: starting with MARTAS 2.0.3 we support and recommend to use systemd for process management even at user level.
+Please follow the install instructions given in section 5.1. (step 4, replace <marcosjob> with the name given during initialization). If you are running a mariadb on the same server as the marcos job, you might want to modify the systemd script as noted there (path is provided after martas_init.
+
+         systemctl --user status collect-<marcosjon>.service
+
+Verification: you will get an output containing  Active: active (running) in green. Live-Logs can be obtained using journalctl --user -u collect-<marcosjon>.service -f
+
+##### Old technique
+
 After initialization you will find a bash job with the selected name (i.e. myjon) within your .martas directory.  You 
 can start this job manually as follows.:
 
@@ -1035,7 +1044,7 @@ When running a collection job with a newly added sensor for the first time, exec
 
 #### 5.4.2 Streaming to a web interface
 
-Select destination "websocket"
+Select or add destination "websocket"
 
 Open the following page in a webbrowser
         http://ip_of_marcos:8080
@@ -1043,7 +1052,7 @@ Open the following page in a webbrowser
 ![5.4.0](./img/liveview.png "Lightweight live data viewer")
 
 
-a) Starting websocket transfer on MARCOS from commandline
+a) Starting websocket transfer on MARCOS from command line
 
       Manually you can also do that as follows:
         $ cd ~/MARTAS
@@ -1052,7 +1061,7 @@ a) Starting websocket transfer on MARCOS from commandline
         $ python collector -d websocket -o mystation -u user -P password
 
 b) Accessing websocket
-      Connect to the MATRTAS machine from remote:
+      Connect to the MARTAS machine from remote:
       On any machine which can access defined websocket port you can now open
       the following url in a browser of your choice:
       (Pleas replace "ip_of_martas" with the real IP-address or url name.
@@ -1063,12 +1072,17 @@ c) Customizing the WEB interface/ports of MARCOS
 
    - Modifying ports and paths - modify marcos.cfg
         $ python collector -m /path/to/marcos.cfg
-      Here you can change default port (8080) and many other parameters.
+      Here you can change default port (8080), the websocketport (5000) and many other parameters.
+      Please note: when changing the websocket port you will need to provide it as url parameter like
+      
+         http://localhost:8090/?port=5001
 
    - Customizing graphs and layout (will change in the near future)
       Modify smoothiesettings.js:
         $ nano ~/MARTAS/web/smoothiesettings.js
 
+If the settings or plotws.js have been changed you might need to remove and empty the cache. 
+Open the normal tab of the MARCOS webpage and press F12 (Developer Tools). Switch to the Application tab at the top, click Storage in the left sidebar, and click Clear site data on the right. Then reload the page using Ctrl + Shift + R (Hard Reload).
 
 #### 5.4.3 Saving incoming data as files
 
