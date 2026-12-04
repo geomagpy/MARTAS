@@ -22,5 +22,5 @@ authors:
 title: "MARTAS – realtime data acquisition, data organization and evaluation."
 version: v2.0.3
 doi: https://doi.org/10.5281/zenodo.24824603
-date-released: 2026-11-17
+date-released: 2026-12-04
 url: "https://github.com/geomagpy/MARTAS"
