@@ -2789,6 +2789,8 @@ the "runmartas.sh" job within "~\.martas". Replace "acquisition" by the full pat
 it available from cron.
 Please read sections 4 for [MARTAS](#4-pmartas) setup.
 
+If you use systemd start/stop processes you should check whether the correct path to the acquisition routine is contained in .config/systemd/users/martas.service. Check with "which acquisition". 
+
 #### A.1.2 MARTAS on Raspberry Zero W (32bit) and Zero 2 W (32bit recommended)
 
 Tested for Debian 13 "Trixie" and Debian "Bookworm" (python 3.11). It is recommended to use a python environment for 
