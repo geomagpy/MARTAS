@@ -1,7 +1,6 @@
 # ###################################################################
 # Import packages
 # ###################################################################
-
 import struct  # for binary representation
 import socket  # for hostname identification
 import string  # for ascii selection
@@ -30,9 +29,15 @@ class IMfileProtocol(object):
        IMFile is an active protocol, requesting data at defined periods.
        DataID name generation is using sensorid (from file header if present,
        otherwise from sensors.cfg) and revision number (if provided).
+       Optional column names and units for headerless files can be passed via
+       the last field (sensordesc/description) in sensors.cfg, e.g.:
+       GIC_Nord[A];GIC_Ost[A];Temp[degC]
+       or
+       columnname=GIC_Nord|GIC_Ost|Temp;columnunits=A|A|degC
     EXAMPLE
        sensors.cfg:
        WICadjusted,/home/leon/Cloud/Daten,-,-,-,-,active,None,30,1,IMfile,*.min,-,0001,-,-,-,magnetism,-
+       GIC07,/home/leon/Daten,-,-,-,-,active,None,30,1,IMfile,GIC07_*,-,0001,-,-,-,magnetism,GIC_Nord[A];GIC_Ost[A];Temp[degC]
     """
 
     def __init__(self, client, sensordict, confdict):
@@ -45,7 +50,7 @@ class IMfileProtocol(object):
         self.printable = set(string.printable)
         self.datalst = []
         self.datacnt = 0
-        self.metacnt = 10
+        self.metacnt = 1
         self.revision = self.sensordict.get('revision', '')
         if self.revision in ['-', 'None', None]:
             self.revision = ''
@@ -98,6 +103,59 @@ class IMfileProtocol(object):
     def connectionLost(self, imfile, reason=''):
         log.msg('  -> Filestructure access {} lost/not connected. ({})'.format(imfile, reason))
 
+    def get_read_kwargs(self):
+        """
+        Extracts optional columnname and columnunits from the last field
+        of sensors.cfg ('sensordesc' / 'description').
+        Supports:
+          1) 'GIC_Nord[A];GIC_Ost[A];Temp[degC]'
+          2) 'columnname=GIC_Nord|GIC_Ost;columnunits=A|A'
+        """
+        desc = (
+            self.sensordict.get('sensordesc')
+            or self.sensordict.get('description')
+            or ''
+        ).strip()
+
+        if not desc or desc in ['-', 'None']:
+            return {}
+
+        col_names = []
+        col_units = []
+
+        # Case 1: Explicit key-value specification via columnname=... / columnunits=...
+        if 'columnname=' in desc or 'columnunits=' in desc:
+            for part in desc.split(';'):
+                part = part.strip()
+                if part.startswith('columnname='):
+                    raw = part.split('=', 1)[1]
+                    sep = '|' if '|' in raw else ':'
+                    col_names = [x.strip() for x in raw.split(sep) if x.strip()]
+                elif part.startswith('columnunits='):
+                    raw = part.split('=', 1)[1]
+                    sep = '|' if '|' in raw else ':'
+                    col_units = [x.strip() for x in raw.split(sep) if x.strip()]
+
+        # Case 2: Compact notation 'Name[Unit];Name2[Unit2]'
+        elif '[' in desc and ']' in desc:
+            for item in desc.split(';'):
+                item = item.strip()
+                if '[' in item and item.endswith(']'):
+                    name, unit = item[:-1].split('[', 1)
+                    col_names.append(name.strip())
+                    col_units.append(unit.strip())
+                elif item:
+                    col_names.append(item)
+                    col_units.append('')
+
+        read_kwargs = {}
+        if col_names:
+            read_kwargs['columnname'] = col_names
+        if col_units and any(col_units):
+            read_kwargs['columnunits'] = col_units
+
+        return read_kwargs
+
     def get_latest_file(self, path, source):
         fullpath = os.path.join(path, source)
         if self.debug:
@@ -123,15 +181,11 @@ class IMfileProtocol(object):
         return self.sensor
 
     def get_headline_info(self, data):
-        """
-        Extracts keys, column names (contents), and units from DataStream.header
-        (falling back to sensordict definitions or MagPy key names if absent).
-        """
         keys = data._get_key_headers()
         units, elements = [], []
-
-        cfg_elems = [e.strip() for e in str(self.sensordict.get('elements', '')).split(',') if e.strip() and e.strip() != '-']
-        cfg_units = [u.strip() for u in str(self.sensordict.get('units', '')).split(',') if u.strip() and u.strip() != '-']
+        rk = self.get_read_kwargs()
+        cfg_elems = rk.get('columnname', [])
+        cfg_units = rk.get('columnunits', [])
 
         for idx, key in enumerate(keys):
             ele = str(data.header.get("col-{}".format(key), "")).strip()
@@ -142,12 +196,8 @@ class IMfileProtocol(object):
             if not un or un == '-':
                 un = cfg_units[idx] if idx < len(cfg_units) else "None"
 
-            # Avoid spaces/brackets breaking the space-delimited MagPyBin header line
-            ele_clean = ele.replace(' ', '_').replace('[', '(').replace(']', ')')
-            un_clean = un.replace(' ', '_').replace('[', '(').replace(']', ')')
-
-            elements.append(ele_clean)
-            units.append(un_clean)
+            elements.append(ele.replace(' ', '_').replace('[', '(').replace(']', ')'))
+            units.append(un.replace(' ', '_').replace('[', '(').replace(']', ')'))
 
         return keys, units, elements
 
@@ -171,10 +221,14 @@ class IMfileProtocol(object):
 
         if self.debug:
             log.msg("  -> DEBUG - reading {}".format(filepaths))
+        read_kwargs = self.get_read_kwargs()
         try:
-            for filepath in filepaths:
-                tmp = read(filepath)
-                data = join_streams(data, tmp)
+            for idx, filepath in enumerate(filepaths):
+                tmp = read(filepath, **read_kwargs)
+                if idx == 0:
+                    data = tmp
+                else:
+                    data = join_streams(data, tmp)
             if len(data) > 0:
                 data = data.sorting()
             if self.debug:
@@ -192,6 +246,9 @@ class IMfileProtocol(object):
         sensorid = self.resolve_sensorid(data)
         if self.debug:
             log.msg("  -> DEBUG - dealing with sensor {}".format(sensorid))
+
+        # Preserve header fields before trim()
+        saved_header = dict(data.header)
 
         # Trim data set and only work with most recent data
         ts, te = data.timerange()
@@ -214,6 +271,9 @@ class IMfileProtocol(object):
         data = data.trim(starttime=tlow + timedelta(microseconds=1))
         if not len(data) > 0:
             return
+        for k, v in saved_header.items():
+            if k not in data.header:
+                data.header[k] = v
         self.lastt = te
 
         # Obtain header information (keys, column contents, units)
@@ -248,6 +308,10 @@ class IMfileProtocol(object):
         orglist = [col for col in dataarray if len(col) == len(dataarray[0])]
         newli = np.transpose(orglist)
 
+        # Reset stack buffer before sending current batch
+        self.datalst = []
+        self.datacnt = 0
+
         for dataline in newli:
             timestamp = dataline[0].strftime("%Y-%m-%d %H:%M:%S.%f")
             data_bin = None
@@ -272,7 +336,7 @@ class IMfileProtocol(object):
                 sensorid,
                 ','.join(list(map(str, datearray))),
                 header,
-                stack=len(newli) - 1,
+                stack=len(newli),
                 fullhead=merged_meta
             )
 
@@ -290,12 +354,13 @@ class IMfileProtocol(object):
             stack = int(self.sensordict.get('stack', 1))
         coll = stack
 
+        # IMfile sends periodically (>=30s) -> always include header (meta)
+        self.metacnt = 1
+
         if coll > 1:
-            self.metacnt = 1  # send meta data with every block
-            if self.datacnt < coll:
-                self.datalst.append(data)
-                self.datacnt += 1
-            else:
+            self.datalst.append(data)
+            self.datacnt += 1
+            if self.datacnt >= coll:
                 senddata = True
                 data = ';'.join(self.datalst)
                 self.datalst = []
