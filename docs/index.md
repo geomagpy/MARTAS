@@ -640,6 +640,8 @@ and then add a sensor line like the following
 
 #### 4.4.16 Data files (supported are all data files, readable with MagPy)
 
+The following input in sensors.cfg will check every 30sec, whether new contents are found in a file within the given path /home/leon/Cloud/Daten/*.min.
+
          WICadjusted,/home/leon/Cloud/Daten,-,-,-,-,active,None,30,1,IMfile,*.min,-,0001,-,-,-,magnetism,-
 
 
