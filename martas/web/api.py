@@ -27,6 +27,7 @@ def read_metadata():
         raise HTTPException(status_code=503, detail="Datenbank nicht erreichbar")
     return {"sensors": db_service.get_sensors_metadata(db)}
 
+
 @app.get("/api/v1/data/{data_id}")
 def read_measurements(data_id: str, limit: int = Query(100, ge=1, le=50000)):
     db = db_service.get_db()
@@ -36,6 +37,7 @@ def read_measurements(data_id: str, limit: int = Query(100, ge=1, le=50000)):
         return db_service.get_measurements(db, data_id, limit=limit)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
 
 @app.get("/api/v1/health")
 def health_check():
