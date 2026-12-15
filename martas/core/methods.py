@@ -141,12 +141,27 @@ def check_conf(config, startdate=None, enddate='now', varios=None, scalars=None,
         this method will extend/modify the configuration data with basevalue analysis specific parameters
     """
 
-    if varios == None:
+    def _clean_path(val):
+        if isinstance(val, str):
+            return val.strip().strip('"').strip("'")
+        return val
+
+    # Alle relevanten Pfad-Keys in der Config direkt zu Beginn bereinigen
+    path_keys = [
+        'base', 'blvdatapath', 'flagfile', 'diflagfile', 'contflagfile',
+        'didatapath', 'figurepath', 'movetoarchive', 'logfile', 'notificationconfig'
+    ]
+    for pkey in path_keys:
+        if config.get(pkey):
+            config[pkey] = _clean_path(config[pkey])
+
+    if varios is None:
         varios = []
-    if scalars == None:
+    if scalars is None:
         scalars = []
-    if piers == None:
+    if piers is None:
         piers = []
+
     if enddate == 'now' or config.get('enddate') == 'now':
         endtime = datetime.now(timezone.utc).replace(tzinfo=None)
         config['enddate'] = endtime.strftime("%Y-%m-%d")
@@ -166,6 +181,7 @@ def check_conf(config, startdate=None, enddate='now', varios=None, scalars=None,
         enddate = config.get('enddate', None)
         if enddate in ['None', 'False', None, 0]:
             config['enddate'] = None
+
     if startdate:
         starttime = parse(startdate)
         config['startdate'] = starttime.strftime("%Y-%m-%d")
@@ -183,6 +199,7 @@ def check_conf(config, startdate=None, enddate='now', varios=None, scalars=None,
     if piers and len(piers) > 0:
         print(" Setting piers to {}".format(piers))
         config['pierlist'] = piers
+
     pl = config.get('pierlist')
     if not isinstance(pl, (list, tuple)):
         config['pierlist'] = [pl]
@@ -207,6 +224,10 @@ def check_conf(config, startdate=None, enddate='now', varios=None, scalars=None,
     if not isinstance(config.get('pierlist'), list):
         config['pierlist'] = [config.get('pierlist')]
 
+    # Auch Instrumentenlisten bereinigen, falls dort volle Pfade mit Leerzeichen/Anführungszeichen stehen
+    config['vainstlist'] = [_clean_path(v) for v in config['vainstlist'] if v]
+    config['scinstlist'] = [_clean_path(s) for s in config['scinstlist'] if s]
+
     credentials = config.get('dbcredentials')
     credential = None
     connectdict = {}
@@ -214,7 +235,8 @@ def check_conf(config, startdate=None, enddate='now', varios=None, scalars=None,
         credential = credentials[0]
         # connecting all databases and store it
         for credel in credentials:
-            connectdict[credel] = connect_db(credential, report=False)
+            # Hinweis: Hier stand vorher 'credential' statt 'credel'
+            connectdict[credel] = connect_db(credel, report=False)
     config['conncetedDB'] = connectdict
 
     if debug:
@@ -222,7 +244,7 @@ def check_conf(config, startdate=None, enddate='now', varios=None, scalars=None,
     try:
         db = connect_db(credential)
         if debug:
-            print (" ... success")
+            print(" ... success")
         config['primaryDB'] = db
     except:
         config['primaryDB'] = None
@@ -235,7 +257,7 @@ def check_conf(config, startdate=None, enddate='now', varios=None, scalars=None,
         config['didatapath'] = os.path.join(sourcepath, 'DI', 'analyze')
         if config.get('movetoarchive') in ['True', 'true', True]:
             config['movetoarchive'] = os.path.join(sourcepath, 'DI', 'raw')
-    elif config.get('didatapath') == '':
+    elif config.get('didatapath') in ['', None]:
         config['didatapath'] = os.path.join(sourcepath, 'DI', 'raw')
 
     for key in config:

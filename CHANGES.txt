@@ -5,6 +5,7 @@ and collection from many different sources.
 ####v<2.0.4>, <2027-XX-XX> --
 
 v2.0.4 fixes:
+    - improvements for path readings
 
 v2.0.4 additions:
     - added extraction and broadcast of meta information in imfile library
