@@ -8,12 +8,15 @@ file content is directly added to a data bank (or local file if preferred).
 import os
 import sys
 import stat
-import re
 from magpy.stream import *
 from magpy.core import database
 from magpy.core.methods import testtime
 from magpy.opt import cred as mpcred
 
+from martas.core.methods import martaslog as ml
+from martas.core import methods as mm
+
+import re
 import getopt
 import fnmatch
 import pexpect
@@ -30,9 +33,6 @@ import subprocess
 import socket
 import traceback
 import shlex
-
-from martas.core.methods import martaslog as ml
-from martas.core import methods as mm
 
 """
 DESCRIPTION
@@ -267,15 +267,26 @@ def _open_sftp(address, port=22, user='', password=''):
 
 def _match_sftp_pattern(fname, pattern):
     """
-    Matches filename against fnmatch pattern including bracket variants like 'CALY*[LFZ,LFY]*2026*'.
+    Prüft den Dateinamen exakt per Regex gegen das Muster (inkl. Klammer-Varianten wie [LFZ,LFY]).
+    Unabhängig von fnmatch-Eigenheiten.
     """
+    fname = os.path.basename(str(fname).strip())
+    pattern = str(pattern).strip()
+
     if '[' in pattern and ']' in pattern:
         start = pattern.index('[')
         end = pattern.index(']', start)
         variants = pattern[start + 1:end].split(',')
         expanded = [pattern[:start] + v.strip() + pattern[end + 1:] for v in variants]
-        return any(fnmatch.fnmatch(fname, p) for p in expanded)
-    return fnmatch.fnmatch(fname, pattern)
+    else:
+        expanded = [pattern]
+
+    for pat in expanded:
+        # Wildcards * und ? in exakten Regex übersetzen
+        regex_str = '^' + re.escape(pat).replace(r'\*', '.*').replace(r'\?', '.') + '$'
+        if re.match(regex_str, fname):
+            return True
+    return False
 
 
 def sftp_getlist(source, filename, datelist, dateformat, cred=None, walk=False, debug=False):
@@ -295,7 +306,21 @@ def sftp_getlist(source, filename, datelist, dateformat, cred=None, walk=False, 
     if dateformat in ['', 'ctime', 'mtime']:
         patterns = [filename]
     else:
-        patterns = [filename % d for d in datelist]
+        patterns = []
+        for d in datelist:
+            if d == 'dummy':
+                continue
+            pat = filename % d if '%s' in filename else filename
+            if pat.strip('*') == '':
+                continue
+            patterns.append(pat)
+
+    if debug:
+        print(f"SFTP active search patterns ({len(patterns)}): {patterns}")
+
+    if not patterns:
+        print("  SFTP warning: No valid filename search patterns generated – skipping.")
+        return []
 
     min_dt = min(datelist) if dateformat in ['ctime', 'mtime'] and datelist else None
     max_dt = max(datelist) if dateformat in ['ctime', 'mtime'] and datelist else None
@@ -312,7 +337,7 @@ def sftp_getlist(source, filename, datelist, dateformat, cred=None, walk=False, 
         while dirs_to_scan:
             current_dir = dirs_to_scan.pop(0)
             if debug:
-                print(f"Checking SFTP directory {current_dir} for {patterns}")
+                print(f"Checking SFTP directory: {current_dir}")
             try:
                 entries = sftp.listdir_attr(current_dir)
             except IOError as e:
@@ -325,7 +350,12 @@ def sftp_getlist(source, filename, datelist, dateformat, cred=None, walk=False, 
                     if walk:
                         dirs_to_scan.append(remote_item)
                 else:
-                    if not any(_match_sftp_pattern(entry.filename, pat) for pat in patterns):
+                    matched = False
+                    for pat in patterns:
+                        if _match_sftp_pattern(entry.filename, pat):
+                            matched = True
+                            break
+                    if not matched:
                         continue
 
                     if dateformat in ['ctime', 'mtime']:
@@ -333,6 +363,8 @@ def sftp_getlist(source, filename, datelist, dateformat, cred=None, walk=False, 
                         if min_dt and max_dt and (min_dt.date() <= f_dt.date() <= max_dt.date()):
                             pathlist.append(remote_item)
                     else:
+                        if debug:
+                            print(f"   -> MATCH: {entry.filename} against {patterns}")
                         pathlist.append(remote_item)
     finally:
         if sftp:

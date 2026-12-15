@@ -8,6 +8,7 @@ v2.0.4 fixes:
 
 v2.0.4 additions:
     - added extraction and broadcast of meta information in imfile library
+    - added sftp support to file download
 
 v2.0.4 general:
 
