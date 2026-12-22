@@ -1054,6 +1054,12 @@ Open the following page in a webbrowser
 ![5.4.0](./img/liveview.png "Lightweight live data viewer")
 
 
+Please note: if you change the default ports (8080 and 5000 for ws), then you need to provide this info withion the url:         
+
+        http://localhost:8090/?port=5001
+
+If you upgrade towards a new version with improved websocket visualization you might need to clean the cache. You you easily check by starting the marcos viewer in icognito mode.
+
 a) Starting websocket transfer on MARCOS from command line
 
       Manually you can also do that as follows:

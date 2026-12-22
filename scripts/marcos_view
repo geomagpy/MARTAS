@@ -6,7 +6,7 @@ import dash_bootstrap_components as dbc
 app = dash.Dash(
     __name__,
     use_pages=True,
-    external_stylesheets=[dbc.themes.BOOTSTRAP],
+    external_stylesheets=[dbc.themes.DARKLY],
 )
 
 navbar = dbc.NavbarSimple(
@@ -18,15 +18,17 @@ navbar = dbc.NavbarSimple(
         ],
     ),
     brand="MARTAS viewer",
-    color="#888888",
+    color="#161b22",
     dark=True,
-    className="mb-2",
+    className="mb-1 border-bottom border-secondary",
 )
 
 
 app.layout = dbc.Container(
     [navbar, dash.page_container],
     fluid=True,
+    className="p-0 bg-dark text-light",
+    style={"height": "100vh", "overflow": "hidden", "display": "flex", "flexDirection": "column"},
 )
 
 

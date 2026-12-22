@@ -12,6 +12,7 @@ v2.0.4 additions:
     - added sftp support to file download
 
 v2.0.4 general:
+    - changed the appearance of martas and marcos monitor
 
 
 ####v<2.0.3>, <2026-12-04> --

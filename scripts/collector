@@ -950,7 +950,8 @@ def on_message(client, userdata, msg):
                                         if debug:
                                             print(" -> diff {} published: {}".format(diffname, data))
                                     except:
-                                        print(" -> diff failed")
+                                        if debug:
+                                            print(" -> diff failed")
             if 'stdout' in destination:
                 for idx, dt in enumerate(local_stream.ndarray[0]):
                     datastring = ','.join([str(val[idx]) for i, val in enumerate(local_stream.ndarray) if len(val) > 0 and not i == 0])

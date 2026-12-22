@@ -1,14 +1,17 @@
 // Customize settings for SmoothieChart (Dark Mode)
 
-let currentYPadding = 0;
-
 function myYRangeFunction(range) {
+    if (!Number.isFinite(range.min) || !Number.isFinite(range.max)) {
+        return { min: 0, max: 1 };
+    }
     if (range.min === range.max) {
         return { min: range.min - 1, max: range.max + 1 };
     }
+    const span = range.max - range.min;
+    const pad = span * 0.05;
     return {
-        min: range.min - currentYPadding,
-        max: range.max + currentYPadding
+        min: range.min - pad,
+        max: range.max + pad
     };
 }
 
@@ -17,6 +20,11 @@ const streamtosettings = {
 };
 
 const smoothiesettings = {
+    // Für statische Skala beide Werte als Zahl setzen (z. B. -50 und 50);
+    // für Auto-Scaling aus dem sichtbaren Fenster auskommentiert oder undefined lassen:
+    // minValue: -50,
+    // maxValue: 50,
+
     yRangeFunction: myYRangeFunction,
     millisPerPixel: 200,
     interpolation: 'bezier',
